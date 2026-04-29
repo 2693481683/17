@@ -1,0 +1,87 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+  cloud:
+    gateway:
+      routes:
+        - id: auth-service
+          uri: lb://auth-service
+          predicates:
+            - Path=/api/auth/**
+          filters:
+            - StripPrefix=2
+        - id: course-service
+          uri: lb://course-service
+          predicates:
+            - Path=/api/course/**
+          filters:
+            - StripPrefix=2
+            - JwtAuthenticationFilter
+        - id: order-service
+          uri: lb://order-service
+          predicates:
+            - Path=/api/order/**
+          filters:
+            - StripPrefix=2
+            - JwtAuthenticationFilter
+        - id: learning-service
+          uri: lb://learning-service
+          predicates:
+            - Path=/api/learning/**
+          filters:
+            - StripPrefix=2
+            - JwtAuthenticationFilter
+        - id: homework-service
+          uri: lb://homework-service
+          predicates:
+            - Path=/api/homework/**
+          filters:
+            - StripPrefix=2
+            - JwtAuthenticationFilter
+        - id: qa-service
+          uri: lb://qa-service
+          predicates:
+            - Path=/api/qa/**
+          filters:
+            - StripPrefix=2
+            - JwtAuthenticationFilter
+        - id: budget-service
+          uri: lb://budget-service
+          predicates:
+            - Path=/api/budget/**
+          filters:
+            - StripPrefix=2
+            - JwtAuthenticationFilter
+        - id: inventory-service
+          uri: lb://inventory-service
+          predicates:
+            - Path=/api/inventory/**
+          filters:
+            - StripPrefix=2
+            - JwtAuthenticationFilter
+        - id: inspection-service
+          uri: lb://inspection-service
+          predicates:
+            - Path=/api/inspection/**
+          filters:
+            - StripPrefix=2
+            - JwtAuthenticationFilter
+        - id: notification-service
+          uri: lb://notification-service
+          predicates:
+            - Path=/api/notification/**
+          filters:
+            - StripPrefix=2
+            - JwtAuthenticationFilter
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+jwt:
+  secret: online-learning-platform-jwt-secret-key-2024
+  expiration: 86400000
