@@ -1,0 +1,3 @@
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
+com.example.common.config.NotificationConfig,\
+com.example.common.config.BudgetApprovalConfig

@@ -2,6 +2,13 @@ package com.example.order.service.impl;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.example.common.enums.CourseStatus;
+import com.example.common.enums.OrderStatus;
+import com.example.common.enums.ResultCode;
+import com.example.common.exception.BusinessException;
+import com.example.common.utils.CommonUtils;
+import com.example.order.dto.OrderCreateRequest;
+import com.example.order.dto.OrderPayRequest;
 import com.example.order.entity.Order;
 import com.example.order.feign.CourseFeignClient;
 import com.example.order.mapper.OrderMapper;
@@ -12,7 +19,6 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Map;
-import java.util.UUID;
 
 @Service
 public class OrderServiceImpl implements OrderService {
@@ -24,25 +30,25 @@ public class OrderServiceImpl implements OrderService {
     private CourseFeignClient courseFeignClient;
 
     @Override
-    public Order create(Long userId, Long courseId) {
-        Map<String, Object> course = courseFeignClient.getCourseById(courseId);
+    public Order create(OrderCreateRequest request) {
+        Map<String, Object> course = courseFeignClient.getCourseById(request.getCourseId());
         if (course == null) {
-            throw new RuntimeException("课程不存在");
+            throw new BusinessException(ResultCode.COURSE_NOT_FOUND);
         }
         
         Integer status = (Integer) course.get("status");
-        if (status != 1) {
-            throw new RuntimeException("课程未上架");
+        if (status != CourseStatus.PUBLISHED.getCode()) {
+            throw new BusinessException(ResultCode.COURSE_NOT_PUBLISHED);
         }
         
         BigDecimal price = (BigDecimal) course.get("price");
         
         Order order = new Order();
-        order.setOrderNo(generateOrderNo());
-        order.setUserId(userId);
-        order.setCourseId(courseId);
+        order.setOrderNo(CommonUtils.generateOrderNo());
+        order.setUserId(request.getUserId());
+        order.setCourseId(request.getCourseId());
         order.setTotalAmount(price);
-        order.setStatus(0);
+        order.setStatus(OrderStatus.PENDING.getCode());
         order.setCreatedAt(LocalDateTime.now());
         order.setUpdatedAt(LocalDateTime.now());
         orderMapper.insert(order);
@@ -51,18 +57,18 @@ public class OrderServiceImpl implements OrderService {
     }
 
     @Override
-    public Order pay(Long orderId, String payNo, Integer payType) {
+    public Order pay(Long orderId, OrderPayRequest request) {
         Order order = orderMapper.selectById(orderId);
         if (order == null) {
-            throw new RuntimeException("订单不存在");
+            throw new BusinessException(ResultCode.ORDER_NOT_FOUND);
         }
-        if (order.getStatus() != 0) {
-            throw new RuntimeException("订单状态不正确");
+        if (order.getStatus() != OrderStatus.PENDING.getCode()) {
+            throw new BusinessException(ResultCode.ORDER_STATUS_ERROR, "订单状态不正确，当前状态：" + OrderStatus.fromCode(order.getStatus()).getDescription());
         }
         
-        order.setStatus(1);
-        order.setPayType(payType);
-        order.setPayNo(payNo);
+        order.setStatus(OrderStatus.PAID.getCode());
+        order.setPayType(request.getPayType());
+        order.setPayNo(request.getPayNo());
         order.setPayTime(LocalDateTime.now());
         order.setUpdatedAt(LocalDateTime.now());
         orderMapper.updateById(order);
@@ -74,13 +80,13 @@ public class OrderServiceImpl implements OrderService {
     public Order cancel(Long orderId) {
         Order order = orderMapper.selectById(orderId);
         if (order == null) {
-            throw new RuntimeException("订单不存在");
+            throw new BusinessException(ResultCode.ORDER_NOT_FOUND);
         }
-        if (order.getStatus() != 0) {
-            throw new RuntimeException("订单状态不正确");
+        if (order.getStatus() != OrderStatus.PENDING.getCode()) {
+            throw new BusinessException(ResultCode.ORDER_STATUS_ERROR, "订单状态不正确，当前状态：" + OrderStatus.fromCode(order.getStatus()).getDescription());
         }
         
-        order.setStatus(2);
+        order.setStatus(OrderStatus.CANCELLED.getCode());
         order.setUpdatedAt(LocalDateTime.now());
         orderMapper.updateById(order);
         
@@ -89,25 +95,33 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     public Order findById(Long id) {
-        return orderMapper.selectById(id);
+        Order order = orderMapper.selectById(id);
+        if (order == null) {
+            throw new BusinessException(ResultCode.ORDER_NOT_FOUND);
+        }
+        return order;
     }
 
     @Override
     public Order findByOrderNo(String orderNo) {
-        return orderMapper.findByOrderNo(orderNo);
+        Order order = orderMapper.findByOrderNo(orderNo);
+        if (order == null) {
+            throw new BusinessException(ResultCode.ORDER_NOT_FOUND);
+        }
+        return order;
     }
 
     @Override
     public IPage<Order> findByUserId(Long userId, int page, int size) {
-        return orderMapper.findByUserId(new Page<>(page, size), userId);
+        Page<Order> pageObj = new Page<>(page, size);
+        pageObj.setDesc("created_at");
+        return orderMapper.findByUserId(pageObj, userId);
     }
 
     @Override
     public IPage<Order> findByCourseId(Long courseId, int page, int size) {
-        return orderMapper.findByCourseId(new Page<>(page, size), courseId);
-    }
-
-    private String generateOrderNo() {
-        return "ORD" + System.currentTimeMillis() + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
+        Page<Order> pageObj = new Page<>(page, size);
+        pageObj.setDesc("created_at");
+        return orderMapper.findByCourseId(pageObj, courseId);
     }
 }

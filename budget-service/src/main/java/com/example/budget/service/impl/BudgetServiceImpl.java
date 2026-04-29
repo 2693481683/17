@@ -7,6 +7,9 @@ import com.example.budget.entity.BudgetRequest;
 import com.example.budget.mapper.BudgetMapper;
 import com.example.budget.mapper.BudgetRequestMapper;
 import com.example.budget.service.BudgetService;
+import com.example.common.config.BudgetApprovalConfig;
+import com.example.common.enums.ResultCode;
+import com.example.common.exception.BusinessException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -24,6 +27,9 @@ public class BudgetServiceImpl implements BudgetService {
     
     @Autowired
     private BudgetRequestMapper requestMapper;
+    
+    @Autowired
+    private BudgetApprovalConfig approvalConfig;
 
     @Override
     public Budget create(Budget budget) {
@@ -37,6 +43,10 @@ public class BudgetServiceImpl implements BudgetService {
 
     @Override
     public Budget update(Budget budget) {
+        Budget existing = budgetMapper.selectById(budget.getId());
+        if (existing == null) {
+            throw new BusinessException(ResultCode.BUDGET_NOT_FOUND);
+        }
         budget.setUpdatedAt(LocalDateTime.now());
         budgetMapper.updateById(budget);
         return budget;
@@ -44,12 +54,20 @@ public class BudgetServiceImpl implements BudgetService {
 
     @Override
     public void delete(Long id) {
+        Budget budget = budgetMapper.selectById(id);
+        if (budget == null) {
+            throw new BusinessException(ResultCode.BUDGET_NOT_FOUND);
+        }
         budgetMapper.deleteById(id);
     }
 
     @Override
     public Budget findById(Long id) {
-        return budgetMapper.selectById(id);
+        Budget budget = budgetMapper.selectById(id);
+        if (budget == null) {
+            throw new BusinessException(ResultCode.BUDGET_NOT_FOUND);
+        }
+        return budget;
     }
 
     @Override
@@ -66,7 +84,7 @@ public class BudgetServiceImpl implements BudgetService {
     public BudgetRequest createRequest(BudgetRequest request) {
         Budget budget = budgetMapper.selectById(request.getBudgetId());
         if (budget == null) {
-            throw new RuntimeException("预算不存在");
+            throw new BusinessException(ResultCode.BUDGET_NOT_FOUND);
         }
         
         BigDecimal remaining = budget.getAmount().subtract(budget.getUsedAmount());
@@ -74,12 +92,8 @@ public class BudgetServiceImpl implements BudgetService {
             request.setStatus(3);
             request.setApprovalLevel(0);
         } else {
-            BigDecimal threshold = budget.getWarningThreshold();
-            if (threshold != null && request.getAmount().compareTo(threshold) > 0) {
-                request.setApprovalLevel(2);
-            } else {
-                request.setApprovalLevel(1);
-            }
+            int approvalLevel = approvalConfig.determineApprovalLevel(request.getAmount().doubleValue());
+            request.setApprovalLevel(approvalLevel);
             request.setStatus(0);
         }
         
@@ -94,14 +108,17 @@ public class BudgetServiceImpl implements BudgetService {
     public BudgetRequest approveRequest(Long requestId, Long approverId, String comment) {
         BudgetRequest request = requestMapper.selectById(requestId);
         if (request == null) {
-            throw new RuntimeException("申请不存在");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "申请不存在");
         }
         
         request.setApproverId(approverId);
         request.setApprovalComment(comment);
         
-        if (request.getApprovalLevel() == 2) {
-            request.setApprovalLevel(3);
+        int currentLevel = request.getApprovalLevel();
+        int nextLevel = approvalConfig.determineApprovalLevel(request.getAmount().doubleValue());
+        
+        if (currentLevel < nextLevel) {
+            request.setApprovalLevel(currentLevel + 1);
             request.setStatus(0);
         } else {
             request.setStatus(1);
@@ -122,7 +139,7 @@ public class BudgetServiceImpl implements BudgetService {
     public BudgetRequest rejectRequest(Long requestId, Long approverId, String comment) {
         BudgetRequest request = requestMapper.selectById(requestId);
         if (request == null) {
-            throw new RuntimeException("申请不存在");
+            throw new BusinessException(ResultCode.BAD_REQUEST, "申请不存在");
         }
         
         request.setStatus(2);
@@ -136,7 +153,9 @@ public class BudgetServiceImpl implements BudgetService {
 
     @Override
     public IPage<BudgetRequest> findPendingRequests(int page, int size) {
-        return requestMapper.findByStatus(new Page<>(page, size), 0);
+        Page<BudgetRequest> pageObj = new Page<>(page, size);
+        pageObj.setDesc("created_at");
+        return requestMapper.findByStatus(pageObj, 0);
     }
 
     @Override
@@ -159,7 +178,7 @@ public class BudgetServiceImpl implements BudgetService {
         result.put("totalUsed", totalUsed);
         result.put("remaining", remaining);
         result.put("exceeds", exceeds);
-        result.put("needsApproval", exceeds);
+        result.put("needsApproval", exceeds || amount.doubleValue() >= approvalConfig.getHighAmountThreshold());
         
         return result;
     }

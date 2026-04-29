@@ -1,13 +1,15 @@
 package com.example.order.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.example.common.response.ApiResponse;
+import com.example.order.dto.OrderCreateRequest;
+import com.example.order.dto.OrderPayRequest;
 import com.example.order.entity.Order;
 import com.example.order.service.OrderService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/orders")
@@ -17,36 +19,32 @@ public class OrderController {
     private OrderService orderService;
 
     @PostMapping
-    public ResponseEntity<Order> create(@RequestBody Map<String, Long> request) {
-        Long userId = request.get("userId");
-        Long courseId = request.get("courseId");
-        return ResponseEntity.ok(orderService.create(userId, courseId));
+    public ResponseEntity<ApiResponse<Order>> create(@Valid @RequestBody OrderCreateRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.create(request)));
     }
 
     @PostMapping("/{id}/pay")
-    public ResponseEntity<Order> pay(@PathVariable Long id, @RequestBody Map<String, Object> request) {
-        String payNo = (String) request.get("payNo");
-        Integer payType = (Integer) request.get("payType");
-        return ResponseEntity.ok(orderService.pay(id, payNo, payType));
+    public ResponseEntity<ApiResponse<Order>> pay(@PathVariable Long id, @Valid @RequestBody OrderPayRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.pay(id, request)));
     }
 
     @PostMapping("/{id}/cancel")
-    public ResponseEntity<Order> cancel(@PathVariable Long id) {
-        return ResponseEntity.ok(orderService.cancel(id));
+    public ResponseEntity<ApiResponse<Order>> cancel(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.cancel(id)));
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Order> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(orderService.findById(id));
+    public ResponseEntity<ApiResponse<Order>> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.findById(id)));
     }
 
     @GetMapping("/order-no/{orderNo}")
-    public ResponseEntity<Order> getByOrderNo(@PathVariable String orderNo) {
-        return ResponseEntity.ok(orderService.findByOrderNo(orderNo));
+    public ResponseEntity<ApiResponse<Order>> getByOrderNo(@PathVariable String orderNo) {
+        return ResponseEntity.ok(ApiResponse.success(orderService.findByOrderNo(orderNo)));
     }
 
     @GetMapping
-    public ResponseEntity<IPage<Order>> list(
+    public ResponseEntity<ApiResponse<IPage<Order>>> list(
             @RequestParam(required = false) Long userId,
             @RequestParam(required = false) Long courseId,
             @RequestParam(defaultValue = "1") int page,
@@ -59,6 +57,6 @@ public class OrderController {
         } else {
             result = new Page<>();
         }
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 }

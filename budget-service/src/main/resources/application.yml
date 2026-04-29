@@ -19,3 +19,22 @@ eureka:
   client:
     service-url:
       defaultZone: http://localhost:8761/eureka/
+
+budget:
+  approval:
+    default-level: 1
+    high-amount-threshold: 10000
+    critical-amount-threshold: 50000
+    rules:
+      course-purchase:
+        level: 2
+        description: 课程采购预算审批规则
+        approver-role: manager
+      operation:
+        level: 1
+        description: 运营预算审批规则
+        approver-role: admin
+      marketing:
+        level: 3
+        description: 营销预算审批规则
+        approver-role: director

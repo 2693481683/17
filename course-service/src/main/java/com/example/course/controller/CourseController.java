@@ -1,14 +1,16 @@
 package com.example.course.controller;
 
 import com.baomidou.mybatisplus.core.metadata.IPage;
+import com.example.course.dto.CourseAuditRequest;
+import com.example.course.dto.CourseCreateRequest;
 import com.example.course.entity.Course;
 import com.example.course.entity.CourseAudit;
 import com.example.course.service.CourseService;
+import com.example.common.response.ApiResponse;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
-
-import java.util.Map;
 
 @RestController
 @RequestMapping("/courses")
@@ -18,29 +20,29 @@ public class CourseController {
     private CourseService courseService;
 
     @PostMapping
-    public ResponseEntity<Course> create(@RequestBody Course course) {
-        return ResponseEntity.ok(courseService.create(course));
+    public ResponseEntity<ApiResponse<Course>> create(@Valid @RequestBody CourseCreateRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(courseService.create(request)));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<Course> update(@PathVariable Long id, @RequestBody Course course) {
+    public ResponseEntity<ApiResponse<Course>> update(@PathVariable Long id, @RequestBody Course course) {
         course.setId(id);
-        return ResponseEntity.ok(courseService.update(course));
+        return ResponseEntity.ok(ApiResponse.success(courseService.update(course)));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> delete(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<Void>> delete(@PathVariable Long id) {
         courseService.delete(id);
-        return ResponseEntity.ok().build();
+        return ResponseEntity.ok(ApiResponse.success());
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<Course> getById(@PathVariable Long id) {
-        return ResponseEntity.ok(courseService.findById(id));
+    public ResponseEntity<ApiResponse<Course>> getById(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(courseService.findById(id)));
     }
 
     @GetMapping
-    public ResponseEntity<IPage<Course>> list(
+    public ResponseEntity<ApiResponse<IPage<Course>>> list(
             @RequestParam(defaultValue = "0") Integer status,
             @RequestParam(defaultValue = "0") Long categoryId,
             @RequestParam(defaultValue = "0") Long teacherId,
@@ -54,21 +56,18 @@ public class CourseController {
         } else {
             result = courseService.findByStatus(status, page, size);
         }
-        return ResponseEntity.ok(result);
+        return ResponseEntity.ok(ApiResponse.success(result));
     }
 
     @PostMapping("/{id}/audit")
-    public ResponseEntity<CourseAudit> audit(
+    public ResponseEntity<ApiResponse<CourseAudit>> audit(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> auditRequest) {
-        Long auditorId = Long.parseLong(auditRequest.get("auditorId").toString());
-        Integer result = (Integer) auditRequest.get("result");
-        String comment = (String) auditRequest.get("comment");
-        return ResponseEntity.ok(courseService.audit(id, auditorId, result, comment));
+            @Valid @RequestBody CourseAuditRequest request) {
+        return ResponseEntity.ok(ApiResponse.success(courseService.audit(id, request)));
     }
 
     @PostMapping("/{id}/offline")
-    public ResponseEntity<Course> offline(@PathVariable Long id) {
-        return ResponseEntity.ok(courseService.offline(id));
+    public ResponseEntity<ApiResponse<Course>> offline(@PathVariable Long id) {
+        return ResponseEntity.ok(ApiResponse.success(courseService.offline(id)));
     }
 }
