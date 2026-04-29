@@ -1,0 +1,42 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: notification-service
+  datasource:
+    url: jdbc:mysql://localhost:3306/example_db?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+    username: root
+    password: password
+    driver-class-name: com.mysql.cj.jdbc.Driver
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  mapper-locations: classpath:mapper/*.xml
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+notification:
+  reminder:
+    interval-ms: 60000
+    learning-reminder-days: 3
+    homework-warning-hours: 24
+    approval-reminder-hours: 12
+  titles:
+    0: 课程学习提醒
+    1: 作业提交预警
+    2: 审批待办
+    3: 课程更新通知
+    4: 答疑回复提醒
+    5: 订单支付提醒
+  templates:
+    0: 您有课程待学习：${targetName}
+    1: 您有作业即将截止：${targetName}
+    2: 您有审批待处理：${targetName}
+    3: 课程已更新：${targetName}
+    4: 您的问题已有新回复
+    5: 您有订单待支付
